@@ -52,15 +52,3 @@ The CLI talks to the hosted SageOx platform. These are products, not repos:
 - **Ox Console** — search team memory, manage context, configure agent sessions
 
 Get access at **[sageox.ai](https://sageox.ai)**.
-
----
-
-## Also open source
-
-Building Ox meant building a CLI that agents drive as often as people do. Two libraries came out of that, and they work in any Go CLI — not just ours.
-
-| | |
-|---|---|
-| **[agentx](https://github.com/sageox/agentx)**<br>[![Go Reference](https://pkg.go.dev/badge/github.com/sageox/agentx.svg)](https://pkg.go.dev/github.com/sageox/agentx) | Go library that detects which of 14 coding agents is calling your CLI, and reads its config, context files, and capabilities. MIT |
-| **[frictionax](https://github.com/sageox/frictionax)**<br>[![Go Reference](https://pkg.go.dev/badge/github.com/sageox/frictionax.svg)](https://pkg.go.dev/github.com/sageox/frictionax) | Go library that catches CLI command errors, suggests corrections, and reports telemetry — so your CLI gets easier for agents to use. MIT |
-
