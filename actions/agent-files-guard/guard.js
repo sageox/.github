@@ -70,7 +70,7 @@ function extractReferences(file, content) {
   for (const m of content.matchAll(/(?:^|[\s(`'"])@([\w.~\-/]+\.[A-Za-z0-9]+)/g)) raw.add(m[1]);
   for (const m of content.matchAll(/`([\w.\-/]+\.(?:md|mdc))`/g)) raw.add(m[1]);
   if (/\.(json|jsonc|toml|ya?ml)$/.test(file)) {
-    for (const m of content.matchAll(/(?:\$\{?[A-Z_]*(?:PROJECT|REPO|WORKSPACE)[A-Z_]*\}?\/|\.\/)?((?:[\w.\-]+\/)+[\w.\-]+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|md))/g)) raw.add(m[1]);
+    for (const m of content.matchAll(/(?<![\w.\-\/])(?:\$\{?[A-Z_]*(?:PROJECT|REPO|WORKSPACE)[A-Z_]*\}?\"?\/|\.\/)?((?:[\w.\-]+\/)*[\w.\-]+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|md))/g)) raw.add(m[1]);
   }
   const dir = path.posix.dirname(file);
   const out = new Set();
