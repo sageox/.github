@@ -284,3 +284,19 @@ test('outside PR never uses the members token', async () => {
     global.fetch = realFetch;
   }
 });
+
+test('trusted bot PR still checks private members with the token', async () => {
+  const realFetch = global.fetch;
+  global.fetch = async () => ({ status: 204 });
+  try {
+    const { github } = fakeGithub({
+      tree: baseTree, files: [{ filename: 'AGENTS.md' }],
+      commits: [{ sha: '9'.repeat(12), author: { login: 'devin-ai-integration[bot]' } }, { sha: 'a'.repeat(12), author: { login: 'priv' } }],
+    });
+    const core = fakeCore();
+    await g.run({ github, context: ctx('devin-ai-integration[bot]', 'NONE'), core, memberToken: 't' });
+    assert.equal(core.failed, null);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
