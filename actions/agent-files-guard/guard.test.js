@@ -251,7 +251,7 @@ test('member PR with more commits than GitHub lists is not trusted blindly', asy
 test('a protected or referenced symlink protects its target', async () => {
   const tree = [
     { path: 'AGENTS.md', type: 'blob', mode: '100644' },
-    { path: 'CHANGELOG.md', type: 'blob', mode: '120000' },
+    { path: 'CHANGELOG.md', type: 'blob', mode: '120000', sha: 'link-sha' },
     { path: 'cmd', type: 'tree' },
     { path: 'cmd/ox', type: 'tree' },
     { path: 'cmd/ox/release_notes.md', type: 'blob', mode: '100644' },
@@ -261,10 +261,10 @@ test('a protected or referenced symlink protects its target', async () => {
     files: [{ filename: 'cmd/ox/release_notes.md' }],
     commits: [{ sha: '7'.repeat(12), author: { login: 'mallory' } }],
   });
-  const getContent = github.rest.repos.getContent;
-  github.rest.repos.getContent = async (a) => (a.path === 'CHANGELOG.md'
-    ? { data: { type: 'symlink', target: 'cmd/ox/release_notes.md' } }
-    : getContent(a));
+  github.rest.git.getBlob = async ({ file_sha }) => {
+    assert.equal(file_sha, 'link-sha');
+    return { data: { encoding: 'base64', content: Buffer.from('cmd/ox/release_notes.md').toString('base64') } };
+  };
   const core = fakeCore();
   await g.run({ github, context: ctx('mallory', 'NONE'), core });
   assert.match(core.failed, /cmd\/ox\/release_notes\.md/);

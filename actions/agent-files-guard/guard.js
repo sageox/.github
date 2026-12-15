@@ -179,10 +179,10 @@ async function listTree(github, owner, repo, sha) {
   const { data } = await github.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: 'true' });
   const files = new Set();
   const dirs = new Set();
-  const symlinks = new Set();
+  const symlinks = new Map();
   for (const e of data.tree) {
     (e.type === 'tree' ? dirs : files).add(e.path);
-    if (e.mode === '120000') symlinks.add(e.path);
+    if (e.mode === '120000') symlinks.set(e.path, e.sha);
   }
   return { files, dirs, symlinks, truncated: data.truncated };
 }
@@ -200,10 +200,11 @@ async function referencedByInstructions(github, owner, repo, baseSha) {
   }
   const refs = resolveReferences(candidates, tree.files, tree.dirs);
   // A protected symlink (e.g. CHANGELOG.md -> cmd/ox/release_notes.md) protects the file it points to.
-  for (const link of tree.symlinks) {
+  // The contents API follows in-repo symlinks, so read the link's blob, whose content is the target path.
+  for (const [link, sha] of tree.symlinks) {
     if (!isProtectedPath(link) && !refs.files.has(link)) continue;
-    const { data } = await github.rest.repos.getContent({ owner, repo, path: link, ref: baseSha });
-    const target = data.type === 'symlink' && normalize(path.posix.join(path.posix.dirname(link), data.target));
+    const { data } = await github.rest.git.getBlob({ owner, repo, file_sha: sha });
+    const target = normalize(path.posix.join(path.posix.dirname(link), Buffer.from(data.content, 'base64').toString('utf8').trim()));
     if (!target) continue;
     const more = resolveReferences([target], tree.files, tree.dirs);
     for (const f of more.files) refs.files.add(f);
