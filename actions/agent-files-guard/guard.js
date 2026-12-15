@@ -177,8 +177,12 @@ async function listTree(github, owner, repo, sha) {
   const { data } = await github.rest.git.getTree({ owner, repo, tree_sha: sha, recursive: 'true' });
   const files = new Set();
   const dirs = new Set();
-  for (const e of data.tree) (e.type === 'tree' ? dirs : files).add(e.path);
-  return { files, dirs, truncated: data.truncated };
+  const symlinks = new Set();
+  for (const e of data.tree) {
+    (e.type === 'tree' ? dirs : files).add(e.path);
+    if (e.mode === '120000') symlinks.add(e.path);
+  }
+  return { files, dirs, symlinks, truncated: data.truncated };
 }
 
 async function referencedByInstructions(github, owner, repo, baseSha) {
@@ -192,7 +196,18 @@ async function referencedByInstructions(github, owner, repo, baseSha) {
     const text = Buffer.from(data.content, 'base64').toString('utf8');
     for (const r of extractReferences(f, text)) candidates.add(r);
   }
-  return resolveReferences(candidates, tree.files, tree.dirs);
+  const refs = resolveReferences(candidates, tree.files, tree.dirs);
+  // A protected symlink (e.g. CHANGELOG.md -> cmd/ox/release_notes.md) protects the file it points to.
+  for (const link of tree.symlinks) {
+    if (!isProtectedPath(link) && !refs.files.has(link)) continue;
+    const { data } = await github.rest.repos.getContent({ owner, repo, path: link, ref: baseSha });
+    const target = data.type === 'symlink' && normalize(path.posix.join(path.posix.dirname(link), data.target));
+    if (!target) continue;
+    const more = resolveReferences([target], tree.files, tree.dirs);
+    for (const f of more.files) refs.files.add(f);
+    for (const d of more.dirs) refs.dirs.add(d);
+  }
+  return refs;
 }
 
 // Only people with push access can create branches in the base repo, so a fork cannot fake this.
