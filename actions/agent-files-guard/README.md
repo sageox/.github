@@ -34,7 +34,7 @@ Copy [`.github/workflows/agent-files-guard.yml`](../../.github/workflows/agent-f
 | Input | Default | Purpose |
 |---|---|---|
 | `github-token` | `github.token` | Reads the PR; comments when it has `pull-requests: write`. |
-| `members-token` | empty | Token with org members read, so private members count. |
+| `members-token` | empty | Token with `read:org`, so private members count. The template passes the `AGENT_GUARD_MEMBERS_TOKEN` org secret. |
 | `trusted-bots` | `devin-ai-integration[bot]` | Comma-separated bot logins trusted like members. |
 | `comment` | `true` | Post or update one comment naming the files to drop. |
 
