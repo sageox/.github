@@ -209,3 +209,41 @@ test('same-repo merge-queue branch is skipped; a fork with that branch name is n
   await g.run({ github: f.github, context: fork, core });
   assert.match(core.failed, /AGENTS\.md/);
 });
+
+test('guard action itself is protected', () => {
+  assert.ok(g.isProtectedPath('actions/agent-files-guard/guard.js'));
+  assert.ok(g.isProtectedPath('actions/agent-files-guard/action.yml'));
+});
+
+test('root-level hook scripts are references', () => {
+  const refs = g.extractReferences('.claude/settings.json', JSON.stringify({
+    hooks: { Stop: [{ hooks: [{ command: 'bash hook.sh' }, { command: '"$CLAUDE_PROJECT_DIR"/check.py' }] }] },
+  }));
+  assert.ok(refs.has('hook.sh'));
+  assert.ok(refs.has('check.py'));
+});
+
+test('lists GitHub caps or truncates fail closed for outsiders', async () => {
+  const commits = [{ sha: '5'.repeat(12), author: { login: 'mallory' } }];
+  let f = fakeGithub({ tree: baseTree, contents: baseContents, files: [{ filename: 'src/main.go' }], commits });
+  let core = fakeCore();
+  const c = ctx('mallory', 'NONE');
+  c.payload.pull_request.changed_files = 3500;
+  await g.run({ github: f.github, context: c, core });
+  assert.match(core.failed, /more files than GitHub lists/);
+
+  f = fakeGithub({ tree: baseTree, contents: baseContents, files: [{ filename: 'src/main.go' }], commits });
+  f.github.rest.git.getTree = async () => ({ data: { tree: baseTree, truncated: true } });
+  core = fakeCore();
+  await g.run({ github: f.github, context: ctx('mallory', 'NONE'), core });
+  assert.match(core.failed, /base tree too large/);
+});
+
+test('member PR with more commits than GitHub lists is not trusted blindly', async () => {
+  const { github } = fakeGithub({ tree: baseTree, files: [{ filename: 'AGENTS.md' }], commits: [{ sha: '6'.repeat(12), author: { login: 'ryan' } }] });
+  const core = fakeCore();
+  const c = ctx('ryan', 'MEMBER');
+  c.payload.pull_request.commits = 300;
+  await g.run({ github, context: c, core });
+  assert.match(core.failed, /AGENTS\.md/);
+});

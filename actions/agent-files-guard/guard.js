@@ -70,7 +70,7 @@ function extractReferences(file, content) {
   for (const m of content.matchAll(/(?:^|[\s(`'"])@([\w.~\-/]+\.[A-Za-z0-9]+)/g)) raw.add(m[1]);
   for (const m of content.matchAll(/`([\w.\-/]+\.(?:md|mdc))`/g)) raw.add(m[1]);
   if (/\.(json|jsonc|toml|ya?ml)$/.test(file)) {
-    for (const m of content.matchAll(/(?<![\w.\-\/])(?:\$\{?[A-Z_]*(?:PROJECT|REPO|WORKSPACE)[A-Z_]*\}?\"?\/|\.\/)?((?:[\w.\-]+\/)*[\w.\-]+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|md))/g)) raw.add(m[1]);
+    for (const m of content.matchAll(/(?<![\w.\-])(?:\$\{?[A-Z_]*(?:PROJECT|REPO|WORKSPACE)[A-Z_]*\}?\/|\.\/)?((?:[\w.\-]+\/)*[\w.\-]+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|rb|pl|ps1|md))/g)) raw.add(m[1]);
   }
   const dir = path.posix.dirname(file);
   const out = new Set();
@@ -119,6 +119,10 @@ function protectedChanges(changedFiles, refs) {
   const seen = new Set();
   return hits.filter((h) => !seen.has(h.path) && seen.add(h.path));
 }
+
+const MAX_SOURCES = 500;
+const MAX_LISTED_COMMITS = 250;
+const MAX_LISTED_FILES = 3000;
 
 const MARKER = '<!-- sageox:agent-files-guard -->';
 
@@ -179,7 +183,8 @@ async function listTree(github, owner, repo, sha) {
 
 async function referencedByInstructions(github, owner, repo, baseSha) {
   const tree = await listTree(github, owner, repo, baseSha);
-  const sources = [...tree.files].filter(isInstructionSource).slice(0, 500);
+  const sources = [...tree.files].filter(isInstructionSource);
+  if (tree.truncated || sources.length > MAX_SOURCES) return null;
   const candidates = new Set();
   for (const f of sources) {
     const { data } = await github.rest.repos.getContent({ owner, repo, path: f, ref: baseSha });
@@ -213,6 +218,9 @@ async function run({ github, context, core, trustedBots = DEFAULT_TRUSTED_BOTS, 
 
   const commits = await github.paginate(github.rest.pulls.listCommits, { owner, repo, pull_number, per_page: 100 });
   const untrusted = await untrustedAuthors({ github, org, pr, commits, trustedBots, memberToken });
+  if (commits.length >= MAX_LISTED_COMMITS || (pr.commits && commits.length < pr.commits)) {
+    untrusted.push(`commits beyond the first ${commits.length} (GitHub lists at most ${MAX_LISTED_COMMITS})`);
+  }
   if (untrusted.length === 0) {
     core.info(`All authors are ${org} members or trusted bots.`);
     return;
@@ -221,7 +229,13 @@ async function run({ github, context, core, trustedBots = DEFAULT_TRUSTED_BOTS, 
 
   const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number, per_page: 100 });
   const refs = await referencedByInstructions(github, owner, repo, pr.base.sha);
-  const hits = protectedChanges(files, refs);
+  const incomplete = [];
+  if (files.length >= MAX_LISTED_FILES || (pr.changed_files && files.length < pr.changed_files)) {
+    incomplete.push(`PR changes more files than GitHub lists (${files.length} listed)`);
+  }
+  if (!refs) incomplete.push(`base tree too large to scan for references (truncated or over ${MAX_SOURCES} instruction files)`);
+  const hits = protectedChanges(files, refs || { files: new Set(), dirs: new Set() });
+  for (const why of incomplete) hits.push({ path: '(could not verify)', why });
 
   if (hits.length === 0) {
     core.info('No agent instruction files or files they reference are changed.');
