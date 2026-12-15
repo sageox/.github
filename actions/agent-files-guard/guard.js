@@ -41,7 +41,7 @@ const PROTECTED_EXACT = new Set([
   '.github/workflows/agent-files-guard.yml',
 ]);
 
-const PROTECTED_PREFIXES = ['.github/instructions/', '.github/prompts/', '.github/agents/'];
+const PROTECTED_PREFIXES = ['.github/instructions/', '.github/prompts/', '.github/agents/', 'actions/agent-files-guard/'];
 
 const DEFAULT_TRUSTED_BOTS = ['devin-ai-integration[bot]'];
 
