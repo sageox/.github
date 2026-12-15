@@ -159,6 +159,8 @@ async function untrustedAuthors({ github, org, pr, commits, trustedBots, memberT
   const prAuthor = pr.user.login;
   const trusted = new Set(trustedBots);
   if (['OWNER', 'MEMBER'].includes(pr.author_association)) trusted.add(prAuthor);
+  // An outside PR fails on its author alone; skipping private lookups keeps public output from revealing private members.
+  else memberToken = '';
   const logins = new Set([prAuthor]);
   const unlinked = [];
   for (const c of commits) {

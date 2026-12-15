@@ -269,3 +269,18 @@ test('a protected or referenced symlink protects its target', async () => {
   await g.run({ github, context: ctx('mallory', 'NONE'), core });
   assert.match(core.failed, /cmd\/ox\/release_notes\.md/);
 });
+
+test('outside PR never uses the members token', async () => {
+  let looked = 0;
+  const realFetch = global.fetch;
+  global.fetch = async () => { looked += 1; return { status: 204 }; };
+  try {
+    const { github } = fakeGithub({ tree: baseTree, files: [{ filename: 'AGENTS.md' }], commits: [{ sha: '8'.repeat(12), author: { login: 'priv' } }] });
+    const core = fakeCore();
+    await g.run({ github, context: ctx('mallory', 'NONE'), core, memberToken: 't' });
+    assert.equal(looked, 0);
+    assert.match(core.failed, /AGENTS\.md/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
