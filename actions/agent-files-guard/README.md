@@ -38,4 +38,4 @@ Copy [`.github/workflows/agent-files-guard.yml`](../../.github/workflows/agent-f
 | `trusted-bots` | `devin-ai-integration[bot]` | Comma-separated bot logins trusted like members. |
 | `comment` | `true` | Post or update one comment naming the files to drop. |
 
-Tests: `node --test actions/agent-files-guard/`.
+Tests: `node --test actions/agent-files-guard/guard.test.js`.
