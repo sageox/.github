@@ -1,0 +1,6 @@
+{
+  "name": "Agent files guard",
+  "description": "Fail PRs where anyone outside SageOx changes AGENTS.md, CLAUDE.md, .agents/, .claude/, skills, MCP config, or files they reference.",
+  "iconName": "octicon shield-lock",
+  "categories": ["security"]
+}
